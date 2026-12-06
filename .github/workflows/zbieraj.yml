@@ -1,0 +1,37 @@
+name: Zbieranie danych jakosci powietrza
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # co 5 minut (GitHub bywa spozniony o kilka-kilkanascie minut)
+  workflow_dispatch:         # przycisk "Run workflow" do recznego uruchomienia
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zbieranie
+  cancel-in-progress: false
+
+jobs:
+  zbieraj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pobierz dane
+        run: python zbieraj.py
+      - name: Zapisz w repozytorium
+        run: |
+          git config user.name "zbieracz-danych"
+          git config user.email "actions@users.noreply.github.com"
+          git add dane
+          if git diff --cached --quiet; then
+            echo "brak nowych danych"
+          else
+            git commit -m "dane $(date -u +'%Y-%m-%d %H:%M') UTC"
+            git pull --rebase
+            git push
+          fi
