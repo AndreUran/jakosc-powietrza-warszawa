@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Pobierz dane
-        run: python zbieraj.py
+        run: python -u zbieraj.py
       - name: Zapisz w repozytorium
         run: |
           git config user.name "zbieracz-danych"
