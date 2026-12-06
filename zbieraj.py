@@ -32,15 +32,15 @@ VALUE_MAP = {"P1": "P1_pm10", "P2": "P2_pm25", "P0": "P0_pm1", "temperature": "t
              "humidity": "wilgotnosc", "pressure": "cisnienie", "pressure_at_sealevel": None}
 
 
-def get_json(url, tries=3):
+def get_json(url, tries=2):
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "air-quality-thesis-collector"})
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=25) as r:
                 return json.loads(r.read().decode("utf-8"))
         except Exception as e:  # noqa: BLE001
-            print(f"blad {url}: {e}")
-            time.sleep(5 * (i + 1))
+            print(f"blad {url}: {e}", flush=True)
+            time.sleep(3)
     return None
 
 
@@ -89,8 +89,13 @@ def collect_sensor_community():
 
 def collect_gios():
     by_month = {}
+    deadline = time.time() + 150  # maks. 2,5 min na GIOŚ
     for sid, station, ind in GIOS_SENSORS:
+        if time.time() > deadline:
+            print("GIOS: przekroczony czas, reszta stacji przy nastepnym pobraniu", flush=True)
+            break
         j = get_json(GIOS_URL.format(id=sid))
+        print(f"GIOS {sid}: {'ok' if j else 'brak'}", flush=True)
         if not j:
             continue
         lst = next((v for v in j.values() if isinstance(v, list)), [])
@@ -114,6 +119,7 @@ def collect_gios():
 if __name__ == "__main__":
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     sc = collect_sensor_community()
+    print(f"Sensor.Community: +{sc} wierszy", flush=True)
     t = datetime.now(timezone.utc)
     # GIOŚ udostępnia ostatnie ~3 doby, więc wystarczą 2 pobrania na dobę (raz przed i raz po 12:00 UTC);
     # znacznik w pliku stanu zapobiega wielokrotnemu pobieraniu w tej samej połówce doby
